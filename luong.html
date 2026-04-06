@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Quản lý Team V5</title>
+
+<style>
+body { font-family: Arial; background:#0f172a; color:white; margin:0; }
+.container { max-width:1000px; margin:auto; padding:20px; }
+
+.topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; }
+
+select, input, button {
+  padding:6px; border-radius:6px; border:none; margin:5px;
+}
+
+button { background:#22c55e; color:white; cursor:pointer; }
+.delete { background:red; }
+
+.tabs { display:flex; gap:10px; margin-bottom:10px; }
+.tab { padding:8px 16px; background:#334155; cursor:pointer; border-radius:6px;}
+.active { background:#22c55e; }
+
+.card { background:#1e293b; padding:15px; border-radius:10px; margin-top:10px; }
+
+table { width:100%; border-collapse:collapse; }
+td,th { border:1px solid #475569; padding:6px; text-align:center; }
+
+.stat { display:flex; gap:10px; margin-top:10px; }
+.box { flex:1; background:#334155; padding:10px; border-radius:8px; text-align:center; }
+
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<div class="topbar">
+  <h2>CRY MORE TEAM</h2>
+
+  <div>
+    <select id="weekSelect" onchange="changeWeek()"></select>
+    <button onclick="addWeek()">+ Tuần</button>
+    <button onclick="deleteWeek()">Xóa tuần</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('salary',event)">💰 Lương</div>
+  <div class="tab" onclick="showTab('dk',event)">📋 CUSS</div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="stat">
+  <div class="box">Tổng lương<br><b id="sSalary">0</b></div>
+  <div class="box">ĐK<br><b id="sReg">0</b></div>
+  <div class="box">Ăn<br><b id="sFood">0</b></div>
+  <div class="box">💰 Lợi nhuận<br><b id="sProfit">0</b></div>
+</div>
+
+<!-- LƯƠNG -->
+<div id="salary" class="card">
+<input id="nameInput" placeholder="Tên">
+<input id="salaryInput" type="number" placeholder="Lương">
+<button onclick="addSalary()">Thêm</button>
+
+<table>
+<thead><tr><th>Tên</th><th>Lương</th><th>Xóa</th></tr></thead>
+<tbody id="salaryBody"></tbody>
+</table>
+</div>
+
+<!-- CUSS -->
+<div id="dk" class="card" style="display:none;">
+<input id="inputReg" type="number" placeholder="ĐK">
+<button onclick="addReg()">+</button>
+
+<input id="inputFood" type="number" placeholder="Ăn">
+<button onclick="addFood()">+</button>
+
+<button onclick="clearCUSS()">Xóa</button>
+</div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+let data = JSON.parse(localStorage.getItem("weeks")) || [
+  {name:"Tuần 1", salary:[], reg:0, food:0}
+];
+
+let current = 0;
+
+/* TAB */
+function showTab(tab,e){
+  document.getElementById("salary").style.display = tab==="salary"?"block":"none";
+  document.getElementById("dk").style.display = tab==="dk"?"block":"none";
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+  e.target.classList.add("active");
+}
+
+/* WEEK */
+function renderWeek(){
+  weekSelect.innerHTML="";
+  data.forEach((w,i)=>{
+    let opt=document.createElement("option");
+    opt.value=i;
+    opt.text=w.name;
+    weekSelect.appendChild(opt);
+  });
+  weekSelect.value=current;
+}
+
+function changeWeek(){
+  current = Number(weekSelect.value);
+  renderAll();
+}
+
+function addWeek(){
+  data.push({name:"Tuần "+(data.length+1),salary:[],reg:0,food:0});
+  current = data.length-1;
+  save();
+}
+
+function deleteWeek(){
+  if(data.length<=1) return;
+  data.splice(current,1);
+  current=0;
+  save();
+}
+
+/* LƯƠNG */
+function addSalary(){
+  let name=nameInput.value;
+  let salary=Number(salaryInput.value);
+  if(!name||!salary) return;
+
+  data[current].salary.push({name,salary});
+  save();
+
+  nameInput.value="";
+  salaryInput.value="";
+}
+
+function removeSalary(i){
+  data[current].salary.splice(i,1);
+  save();
+}
+
+function updateSalary(i,val){
+  data[current].salary[i].salary = Number(val);
+  save();
+}
+
+/* CUSS */
+function addReg(){
+  data[current].reg += Number(inputReg.value)||0;
+  inputReg.value="";
+  save();
+}
+
+function addFood(){
+  data[current].food += Number(inputFood.value)||0;
+  inputFood.value="";
+  save();
+}
+
+function clearCUSS(){
+  data[current].reg=0;
+  data[current].food=0;
+  save();
+}
+
+/* SAVE */
+function save(){
+  localStorage.setItem("weeks", JSON.stringify(data));
+  renderAll();
+}
+
+/* RENDER */
+function renderAll(){
+  renderWeek();
+
+  let w = data[current];
+
+  // salary table
+  salaryBody.innerHTML="";
+  let totalSalary=0;
+
+  w.salary.forEach((x,i)=>{
+    totalSalary += x.salary;
+
+    let tr=document.createElement("tr");
+    tr.innerHTML=`
+      <td>${x.name}</td>
+      <td><input type="number" value="${x.salary}" onchange="updateSalary(${i},this.value)"></td>
+      <td><button class="delete" onclick="removeSalary(${i})">X</button></td>
+    `;
+    salaryBody.appendChild(tr);
+  });
+
+  let res = w.food - w.reg;
+  let profit = res - totalSalary;
+
+  // dashboard
+  sSalary.innerText = totalSalary;
+  sReg.innerText = w.reg;
+  sFood.innerText = w.food;
+  sProfit.innerText = profit;
+
+  sProfit.style.color = profit>=0?"#22c55e":"#ef4444";
+}
+
+/* INIT */
+renderAll();
+</script>
+
+</body>
+</html>
